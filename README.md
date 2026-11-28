@@ -8,7 +8,7 @@ en passant, castling and 2 players on the same screen is availble
 
 You can play the game online here !!!
 
-[Play Checkmate](https://mravocado-plus.github.io/Local-Chess-web-based-offline/ )
+[Play Checkmate](https://ow8e7e.itch.io/checkmatein)
 
 Replace the link above with your real GitHub Pages link after you enable GitHub Pages.
 
