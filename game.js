@@ -16,7 +16,78 @@ const PIECES = {
 };
 const NAMES = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
 const FILES = 'abcdefgh';
+const themeSelect = document.querySelector('#theme-select');
+const soundToggle = document.querySelector('#sound-toggle');
 
+let audioContext;
+
+function getAudioContext() {
+  if (!audioContext) {
+    audioContext = new ( 
+      window.AudioContext || window.webkitAudioContext
+    )();
+  }
+
+  if (audioContext.state === 'suspended') {
+    audioContext.resume();
+  }
+
+  return audioContext; 
+}
+
+function playSound(type) {
+  if (!soundToggle || !soundToggle.checked) {
+    return;
+  }
+
+  const audio = getAudioContext();
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+
+  const sounds = { 
+    move: {
+      frequency: 420,
+      duration: 0.08,
+      volume: 0.08
+    },
+
+    capture: {
+      frequency: 220,
+      duration: 0.14,
+      volume: 0.1
+    },
+
+    check: {
+      frequency: 650,
+      duration: 0.18,
+      volume: 0.1
+    },
+
+    win: {
+      frequency: 820,
+      duration: 0.35,
+      volume: 0.12
+    }
+  };
+
+  const sound = sounds[type] || sounds.move;
+  const now = audio.currentTime;
+
+  oscillator.type = type === 'capture' ? 'square' : 'sine';
+  oscillator.frequency.setValueAtTime(sound.frequency, now);
+
+  gain.gain.setValueAtTime(sound.volume, now);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    now + sound.duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(audio.destination);
+
+  oscillator.start(now);
+  oscillator.stop(now + sound.duration);
+}
 let state;
 
 function initialBoard() {
@@ -52,8 +123,7 @@ function snapshot() {
     castling: { ...state.castling }, enPassant: state.enPassant ? [...state.enPassant] : null,
     moves: [...state.moves], lastMove: state.lastMove ? { ...state.lastMove } : null
   };
-}
-
+} 
 function restore(saved) {
   state.board = cloneBoard(saved.board); state.turn = saved.turn;
   state.castling = { ...saved.castling }; state.enPassant = saved.enPassant ? [...saved.enPassant] : null;
@@ -202,7 +272,19 @@ function makeMove(move, promotion = 'Q') {
   state.enPassant = piece.toUpperCase() === 'P' && Math.abs(move.to[0] - move.from[0]) === 2 ? [(move.to[0] + move.from[0]) / 2, move.from[1]] : null;
   state.moves.push(notation(move, piece, captured, piece.toUpperCase() === 'P' && (move.to[0] === 0 || move.to[0] === 7) ? promotion : null));
   state.lastMove = { from: move.from, to: move.to }; state.turn = opposite(state.turn); state.selected = null; state.legalMoves = [];
-  updateGameOver(); render();
+updateGameOver();
+
+if (state.gameOver) {
+  playSound('win');
+} else if (inCheck(state.board, state.turn)) {
+  playSound('check');
+} else if (captured || move.enPassant) {
+  playSound('capture');
+} else {
+  playSound('move');
+}
+
+render();
 }
 
 function updateGameOver() {
@@ -259,4 +341,25 @@ function showPromotion(move, color) {
 newGameButton.addEventListener('click', resetGame);
 undoButton.addEventListener('click', () => { const saved = state.history.pop(); if (saved) restore(saved); });
 promotionModal.addEventListener('click', event => { if (event.target === promotionModal) promotionModal.hidden = true; });
+function changeTheme(theme) {
+  document.body.classList.remove(
+    'theme-classic',
+    'theme-green',
+    'theme-blue',
+    'theme-purple'
+  );
+
+  document.body.classList.add(`theme-${theme}`);
+  localStorage.setItem('chess-theme', theme);
+}
+
+const savedTheme =
+  localStorage.getItem('chess-theme') || 'classic';
+
+themeSelect.value = savedTheme;
+changeTheme(savedTheme);
+
+themeSelect.addEventListener('change', function () {
+  changeTheme(themeSelect.value);
+});
 resetGame();
