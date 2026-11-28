@@ -2,10 +2,11 @@
 # Checkmate
 
 Checkmate is a browser-based two-player chess game made with HTML, CSS, and JavaScript.
+en passant, castling and 2 players on the same screen is availble
 
 ## Play the game
 
-You can play the game online here:
+You can play the game online here !!!
 
 [Play Checkmate](https://mravocado-plus.github.io/Local-Chess-web-based-offline/ )
 
