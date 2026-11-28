@@ -8,255 +8,562 @@ const moveCount = document.querySelector('#move-count');
 const undoButton = document.querySelector('#undo');
 const newGameButton = document.querySelector('#new-game');
 const promotionModal = document.querySelector('#promotion-modal');
-const promotionOptions = document.querySelector('#promotion-options');
+const promotionOptions = document.querySelector('#promotion-options'); 
 
-const PIECES = {
-  K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
-  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
-};
-const NAMES = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
-const FILES = 'abcdefgh';
+const PIECE_SYMBOLS = {
+K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+}; 
 
-let state;
+const PIECE_NAMES = {
+K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn'
+}; 
 
-function initialBoard() {
-  return [
-    ['r','n','b','q','k','b','n','r'],
-    ['p','p','p','p','p','p','p','p'],
-    [null,null,null,null,null,null,null,null],
-    [null,null,null,null,null,null,null,null],
-    [null,null,null,null,null,null,null,null],
-    [null,null,null,null,null,null,null,null],
-    ['P','P','P','P','P','P','P','P'],
-    ['R','N','B','Q','K','B','N','R']
-  ];
-}
+const FILES = 'abcdefgh'; 
+
+const KNIGHT_OFFSETS = [
+[-2, -1], [-2, 1], [-1, -2], [-1, 2],
+[1, -2],, [2, -1],
+]; 
+
+const ORTHOGONAL_DIRS = [, [-1, 0],, [0, -1]
+]; 
+
+const DIAGONAL_DIRS = [, [1, -1], [-1, 1], [-1, -1]
+]; 
+
+const ALL_DIRS = [...ORTHOGONAL_DIRS, ...DIAGONAL_DIRS]; 
+
+let state; 
+
+function createInitialBoard() {
+return [
+['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
+['p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'],
+[null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null],
+['P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'],
+['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R']
+];
+} 
 
 function resetGame() {
-  state = {
-    board: initialBoard(), turn: 'w', selected: null, legalMoves: [],
-    castling: { K: true, Q: true, k: true, q: true },
-    enPassant: null, history: [], moves: [], gameOver: false, lastMove: null
-  };
-  render();
+state = {
+board: createInitialBoard(),
+turn: 'w',
+selected: null,
+legalMoves: [],
+castling: { K: true, Q: true, k: true, q: true },
+enPassant: null,
+history: [],
+moves: [],
+gameOver: false,
+lastMove: null
+};
+render();
+} 
+
+function createSnapshot() {
+return {
+board: cloneBoard(state.board),
+turn: state.turn,
+castling: { ...state.castling },
+enPassant: state.enPassant ? [...state.enPassant] : null,
+moves: [...state.moves],
+lastMove: state.lastMove ? { ...state.lastMove } : null
+};
+} 
+
+function restoreSnapshot(saved) {
+state.board = cloneBoard(saved.board);
+state.turn = saved.turn;
+state.castling = { ...saved.castling };
+state.enPassant = saved.enPassant ? [...saved.enPassant] : null;
+state.moves = [...saved.moves];
+state.lastMove = saved.lastMove ? { ...saved.lastMove } : null;
+state.selected = null;
+state.legalMoves = [];
+state.gameOver = false; 
+
+checkGameStatus();
+render();
+} 
+
+function cloneBoard(board) {
+return board.map(row => [...row]);
+} 
+
+function getPieceColor(piece) {
+if (!piece) return null;
+return piece === piece.toUpperCase() ? 'w' : 'b';
+} 
+
+function getOppositeColor(color) {
+return color === 'w' ? 'b' : 'w';
+} 
+
+function isInsideBoard(row, col) {
+return row >= 0 && row < 8 && col >= 0 && col < 8;
+} 
+
+function getSquareName(row, col) {
+return ${FILES[col]}${8 - row};
+} 
+
+function isSameSquare(sqA, sqB) {
+return Boolean(sqA && sqB && sqA === sqB && sqA === sqB);
+} 
+
+function findKingPosition(board, color) {
+const kingChar = color === 'w' ? 'K' : 'k';
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+if (board[r][c] === kingChar) return [r, c];
+}
+}
+return null;
+} 
+
+function isSquareAttacked(board, row, col, attackerColor) {
+const enemyPawn = attackerColor === 'w' ? 'P' : 'p';
+const pawnAttackRow = attackerColor === 'w' ? row + 1 : row - 1;
+for (const colOffset of [-1, 1]) {
+const checkCol = col + colOffset;
+if (isInsideBoard(pawnAttackRow, checkCol) && board[pawnAttackRow][checkCol] === enemyPawn) {
+return true;
+}
+} 
+
+const enemyKnight = attackerColor === 'w' ? 'N' : 'n';
+for (const [dRow, dCol] of KNIGHT_OFFSETS) {
+const checkRow = row + dRow;
+const checkCol = col + dCol;
+if (isInsideBoard(checkRow, checkCol) && board[checkRow][checkCol] === enemyKnight) {
+return true;
+}
+} 
+
+const enemyKing = attackerColor === 'w' ? 'K' : 'k';
+for (const [dRow, dCol] of ALL_DIRS) {
+const checkRow = row + dRow;
+const checkCol = col + dCol;
+if (isInsideBoard(checkRow, checkCol) && board[checkRow][checkCol] === enemyKing) {
+return true;
+}
+} 
+
+const slidingChecks = [
+{ dirs: ORTHOGONAL_DIRS, validPieces: ['R', 'Q'] },
+{ dirs: DIAGONAL_DIRS, validPieces: ['B', 'Q'] }
+]; 
+
+for (const { dirs, validPieces } of slidingChecks) {
+for (const [dRow, dCol] of dirs) {
+let checkRow = row + dRow;
+let checkCol = col + dCol; 
+
+while (isInsideBoard(checkRow, checkCol)) {
+const piece = board[checkRow][checkCol];
+if (piece) {
+if (getPieceColor(piece) === attackerColor && validPieces.includes(piece.toUpperCase())) {
+return true;
+}
+break;
+}
+checkRow += dRow;
+checkCol += dCol;
+}
+}
+} 
+
+return false;
+} 
+
+function isKingInCheck(board, color) {
+const kingPos = findKingPosition(board, color);
+if (!kingPos) return true;
+return isSquareAttacked(board, kingPos, kingPos, getOppositeColor(color));
+} 
+
+function getPseudoLegalMoves(row, col, board = state.board, includeCastle = true) {
+const piece = board[row][col];
+if (!piece) return []; 
+
+const color = getPieceColor(piece);
+const type = piece.toUpperCase();
+const moves = []; 
+
+const tryAddMove = (toRow, toCol, extra = {}) => {
+if (!isInsideBoard(toRow, toCol)) return false;
+const target = board[toRow][toCol]; 
+
+if (!target) {
+moves.push({ from: [row, col], to: [toRow, toCol], ...extra });
+return true;
 }
 
-function cloneBoard(board) { return board.map(row => row.slice()); }
-function colorOf(piece) { return piece && piece === piece.toUpperCase() ? 'w' : 'b'; }
-function opposite(color) { return color === 'w' ? 'b' : 'w'; }
-function inside(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
-function squareName(r, c) { return `${FILES[c]}${8 - r}`; }
-function snapshot() {
-  return {
-    board: cloneBoard(state.board), turn: state.turn,
-    castling: { ...state.castling }, enPassant: state.enPassant ? [...state.enPassant] : null,
-    moves: [...state.moves], lastMove: state.lastMove ? { ...state.lastMove } : null
-  };
+if (getPieceColor(target) !== color && target.toUpperCase() !== 'K') {
+moves.push({ from: [row, col], to: [toRow, toCol], ...extra });
+}
+return false;
+
+}; 
+
+if (type === 'P') {
+const dir = color === 'w' ? -1 : 1;
+const startRow = color === 'w' ? 6 : 1; 
+
+if (isInsideBoard(row + dir, col) && !board[row + dir][col]) {
+tryAddMove(row + dir, col);
+if (row === startRow && !board[row + dir * 2][col]) {
+tryAddMove(row + dir * 2, col, { doublePawn: true });
+}
 }
 
-function restore(saved) {
-  state.board = cloneBoard(saved.board); state.turn = saved.turn;
-  state.castling = { ...saved.castling }; state.enPassant = saved.enPassant ? [...saved.enPassant] : null;
-  state.moves = [...saved.moves]; state.lastMove = saved.lastMove ? { ...saved.lastMove } : null;
-  state.selected = null; state.legalMoves = []; state.gameOver = false;
-  updateGameOver(); render();
+for (const dCol of [-1, 1]) {
+const targetRow = row + dir;
+const targetCol = col + dCol;
+if (!isInsideBoard(targetRow, targetCol)) continue;
+
+const targetPiece = board[targetRow][targetCol];
+if (targetPiece && getPieceColor(targetPiece) !== color && targetPiece.toUpperCase() !== 'K') {
+tryAddMove(targetRow, targetCol);
 }
 
-function findKing(board, color) {
-  const king = color === 'w' ? 'K' : 'k';
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c] === king) return [r, c];
-  return null;
+if (state.enPassant && state.enPassant[0] === targetRow && state.enPassant[1] === targetCol) {
+tryAddMove(targetRow, targetCol, { enPassant: true });
+}
 }
 
-function isSquareAttacked(board, r, c, byColor) {
-  const pawn = byColor === 'w' ? 'P' : 'p';
-  const pawnRow = byColor === 'w' ? r + 1 : r - 1;
-  for (const dc of [-1, 1]) if (inside(pawnRow, c + dc) && board[pawnRow][c + dc] === pawn) return true;
-  const knight = byColor === 'w' ? 'N' : 'n';
-  for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])
-    if (inside(r + dr, c + dc) && board[r + dr][c + dc] === knight) return true;
-  const king = byColor === 'w' ? 'K' : 'k';
-  for (const dr of [-1, 0, 1]) for (const dc of [-1, 0, 1])
-    if ((dr || dc) && inside(r + dr, c + dc) && board[r + dr][c + dc] === king) return true;
-const lines = [
-  [
-    [[1, 0], [-1, 0]],
-    ['R', 'Q']
-  ],
-  [
-    [[0, 1], [0, -1]],
-    ['R', 'Q']
-  ],
-  [
-    [[1, 1], [-1, -1]],
-    ['B', 'Q']
-  ],
-  [
-    [[1, -1], [-1, 1]],
-    ['B', 'Q']
-  ]
-];
-  for (const [directions, pieces] of lines) for (const [dr, dc] of directions) {
-    let nr = r + dr, nc = c + dc;
-    while (inside(nr, nc)) {
-      const piece = board[nr][nc];
-      if (piece) { if (colorOf(piece) === byColor && pieces.includes(piece.toUpperCase())) return true; break; }
-      nr += dr; nc += dc;
-    }
-  }
-  return false;
+} else if (type === 'N') {
+for (const [dRow, dCol] of KNIGHT_OFFSETS) {
+tryAddMove(row + dRow, col + dCol);
+}
+} else if (type === 'K') {
+for (const [dRow, dCol] of ALL_DIRS) {
+tryAddMove(row + dRow, col + dCol);
+} 
+
+if (includeCastle && !isKingInCheck(board, color)) {
+const homeRow = color === 'w' ? 7 : 0;
+const [kingSideRight, queenSideRight] = color === 'w' ? ['K', 'Q'] : ['k', 'q'];
+const enemy = getOppositeColor(color);
+
+if (
+state.castling[kingSideRight] &&
+!board[homeRow][5] && !board[homeRow][6] &&
+!isSquareAttacked(board, homeRow, 5, enemy) &&
+!isSquareAttacked(board, homeRow, 6, enemy)
+) {
+tryAddMove(homeRow, 6, { castle: 'king' });
 }
 
-function inCheck(board, color) {
-  const king = findKing(board, color);
-  return king ? isSquareAttacked(board, king[0], king[1], opposite(color)) : true;
+if (
+state.castling[queenSideRight] &&
+!board[homeRow][1] && !board[homeRow][2] && !board[homeRow][3] &&
+!isSquareAttacked(board, homeRow, 3, enemy) &&
+!isSquareAttacked(board, homeRow, 2, enemy)
+) {
+tryAddMove(homeRow, 2, { castle: 'queen' });
+}
 }
 
-function pseudoMoves(r, c, board = state.board, includeCastle = true) {
-  const piece = board[r][c]; if (!piece) return [];
-  const color = colorOf(piece), type = piece.toUpperCase(), moves = [];
-  const add = (nr, nc, extra = {}) => {
-    if (!inside(nr, nc)) return false;
-    const target = board[nr][nc];
-    if (!target) { moves.push({ from: [r,c], to: [nr,nc], ...extra }); return true; }
-    if (colorOf(target) !== color && target.toUpperCase() !== 'K') moves.push({ from: [r,c], to: [nr,nc], ...extra });
-    return false;
-  };
-  if (type === 'P') {
-    const direction = color === 'w' ? -1 : 1, start = color === 'w' ? 6 : 1;
-    if (inside(r + direction, c) && !board[r + direction][c]) {
-      add(r + direction, c);
-      if (r === start && !board[r + direction * 2][c]) add(r + direction * 2, c, { doublePawn: true });
-    }
-    for (const dc of [-1, 1]) {
-      const nr = r + direction, nc = c + dc; if (!inside(nr, nc)) continue;
-      if (board[nr][nc] && colorOf(board[nr][nc]) !== color && board[nr][nc].toUpperCase() !== 'K') add(nr, nc);
-      if (state.enPassant && state.enPassant[0] === nr && state.enPassant[1] === nc) add(nr, nc, { enPassant: true });
-    }
-  } else if (type === 'N') {
-    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) add(r + dr, c + dc);
-  } else if (type === 'K') {
-    for (const dr of [-1,0,1]) for (const dc of [-1,0,1]) if (dr || dc) add(r + dr, c + dc);
-    if (includeCastle && !inCheck(board, color)) {
-      const row = color === 'w' ? 7 : 0, rights = color === 'w' ? ['K','Q'] : ['k','q'];
-      if (state.castling[rights[0]] && !board[row][5] && !board[row][6] && !isSquareAttacked(board, row, 5, opposite(color)) && !isSquareAttacked(board, row, 6, opposite(color))) add(row, 6, { castle: 'king' });
-      if (state.castling[rights[1]] && !board[row][1] && !board[row][2] && !board[row][3] && !isSquareAttacked(board, row, 3, opposite(color)) && !isSquareAttacked(board, row, 2, opposite(color))) add(row, 2, { castle: 'queen' });
-    }
-  } else {
-    const directions = type === 'B' ? [[1,1],[1,-1],[-1,1],[-1,-1]] : type === 'R' ? [[1,0],[-1,0],[0,1],[0,-1]] : [[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
-    for (const [dr, dc] of directions) { let nr = r + dr, nc = c + dc; while (inside(nr, nc)) { if (!add(nr, nc)) break; nr += dr; nc += dc; } }
-  }
-  return moves;
+} else {
+const directions = type === 'B' ? DIAGONAL_DIRS : type === 'R' ? ORTHOGONAL_DIRS : ALL_DIRS;
+for (const [dRow, dCol] of directions) {
+let nextRow = row + dRow;
+let nextCol = col + dCol;
+while (isInsideBoard(nextRow, nextCol)) {
+if (!tryAddMove(nextRow, nextCol)) break;
+nextRow += dRow;
+nextCol += dCol;
 }
+}
+} 
 
-function applyMove(board, move, promotion = 'Q') {
-  const next = cloneBoard(board), [fr, fc] = move.from, [tr, tc] = move.to;
-  const piece = next[fr][fc]; next[fr][fc] = null; next[tr][tc] = piece;
-  if (move.enPassant) next[tr + (colorOf(piece) === 'w' ? 1 : -1)][tc] = null;
-  if (move.castle === 'king') { next[tr][5] = next[tr][7]; next[tr][7] = null; }
-  if (move.castle === 'queen') { next[tr][3] = next[tr][0]; next[tr][0] = null; }
-  if (piece.toUpperCase() === 'P' && (tr === 0 || tr === 7)) next[tr][tc] = colorOf(piece) === 'w' ? promotion : promotion.toLowerCase();
-  return next;
+return moves;
 }
+function simulateMove(board, move, promotionType = 'Q') {
+const nextBoard = cloneBoard(board);
+const [fromRow, fromCol] = move.from;
+const [toRow, toCol] = move.to;
+const piece = nextBoard[fromRow][fromCol]; 
 
-function legalMovesFor(r, c) {
-  const piece = state.board[r][c]; if (!piece || colorOf(piece) !== state.turn) return [];
-  return pseudoMoves(r, c).filter(move => !inCheck(applyMove(state.board, move), state.turn));
-}
+nextBoard[fromRow][fromCol] = null;
+nextBoard[toRow][toCol] = piece; 
 
-function allLegalMoves(color = state.turn) {
-  const result = [], originalTurn = state.turn; state.turn = color;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (state.board[r][c] && colorOf(state.board[r][c]) === color) result.push(...legalMovesFor(r, c));
-  state.turn = originalTurn; return result;
-}
+if (move.enPassant) {
+const capturedPawnRow = toRow + (getPieceColor(piece) === 'w' ? 1 : -1);
+nextBoard[capturedPawnRow][toCol] = null;
+} 
 
-function updateRights(piece, from, to) {
-  const [fr, fc] = from, [tr, tc] = to;
-  if (piece === 'K') { state.castling.K = false; state.castling.Q = false; }
-  if (piece === 'k') { state.castling.k = false; state.castling.q = false; }
-  if (piece === 'R' && fr === 7 && fc === 0) state.castling.Q = false;
-  if (piece === 'R' && fr === 7 && fc === 7) state.castling.K = false;
-  if (piece === 'r' && fr === 0 && fc === 0) state.castling.q = false;
-  if (piece === 'r' && fr === 0 && fc === 7) state.castling.k = false;
-  if (tr === 7 && tc === 0) state.castling.Q = false;
-  if (tr === 7 && tc === 7) state.castling.K = false;
-  if (tr === 0 && tc === 0) state.castling.q = false;
-  if (tr === 0 && tc === 7) state.castling.k = false;
-}
+if (move.castle === 'king') {
+nextBoard[toRow] = nextBoard[toRow];
+nextBoard[toRow] = null;
+} else if (move.castle === 'queen') {
+nextBoard[toRow] = nextBoard[toRow];
+nextBoard[toRow] = null;
+} 
 
-function notation(move, piece, captured, promotion) {
-  if (move.castle === 'king') return 'O-O';
-  if (move.castle === 'queen') return 'O-O-O';
-  const type = piece.toUpperCase(), capture = captured || move.enPassant;
-  let text = type === 'P' ? (capture ? FILES[move.from[1]] : '') : type;
-  if (capture) text += 'x';
-  text += squareName(move.to[0], move.to[1]);
-  if (promotion) text += `=${promotion}`;
-  return text;
-}
+if (piece.toUpperCase() === 'P' && (toRow === 0 || toRow === 7)) {
+nextBoard[toRow][toCol] = getPieceColor(piece) === 'w'
+? promotionType
+: promotionType.toLowerCase();
+} 
 
-function makeMove(move, promotion = 'Q') {
-  const piece = state.board[move.from[0]][move.from[1]], captured = state.board[move.to[0]][move.to[1]];
-  state.history.push(snapshot()); updateRights(piece, move.from, move.to);
-  state.board = applyMove(state.board, move, promotion);
-  state.enPassant = piece.toUpperCase() === 'P' && Math.abs(move.to[0] - move.from[0]) === 2 ? [(move.to[0] + move.from[0]) / 2, move.from[1]] : null;
-  state.moves.push(notation(move, piece, captured, piece.toUpperCase() === 'P' && (move.to[0] === 0 || move.to[0] === 7) ? promotion : null));
-  state.lastMove = { from: move.from, to: move.to }; state.turn = opposite(state.turn); state.selected = null; state.legalMoves = [];
-  updateGameOver(); render();
-}
+return nextBoard;
+} 
 
-function updateGameOver() {
-  const moves = allLegalMoves(state.turn), checked = inCheck(state.board, state.turn);
-  state.gameOver = moves.length === 0;
-  if (state.gameOver) statusTitle.textContent = checked ? `Checkmate — ${state.turn === 'w' ? 'Black' : 'White'} wins` : 'Draw — stalemate';
-}
+function getLegalMovesForSquare(row, col) {
+const piece = state.board[row][col];
+if (!piece || getPieceColor(piece) !== state.turn) return []; 
 
-function onSquareClick(r, c) {
-  if (state.gameOver) return;
-  const chosenMove = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
-  if (chosenMove) {
-    const piece = state.board[chosenMove.from[0]][chosenMove.from[1]];
-    if (piece.toUpperCase() === 'P' && (r === 0 || r === 7)) return showPromotion(chosenMove, colorOf(piece));
-    makeMove(chosenMove); return;
-  }
-  if (state.board[r][c] && colorOf(state.board[r][c]) === state.turn) {
-    state.selected = [r, c]; state.legalMoves = legalMovesFor(r, c); render();
-  } else { state.selected = null; state.legalMoves = []; render(); }
+return getPseudoLegalMoves(row, col).filter(move => {
+const resultingBoard = simulateMove(state.board, move);
+return !isKingInCheck(resultingBoard, state.turn);
+});
+} 
+
+function getAllLegalMoves(color = state.turn) {
+const legalMoves = [];
+const savedTurn = state.turn;
+state.turn = color; 
+
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+if (state.board[r][c] && getPieceColor(state.board[r][c]) === color) {
+legalMoves.push(...getLegalMovesForSquare(r, c));
 }
+}
+} 
+
+state.turn = savedTurn;
+return legalMoves;
+} 
+
+function updateCastlingRights(piece, from, to) {
+const [fromRow, fromCol] = from;
+const [toRow, toCol] = to; 
+
+if (piece === 'K') { state.castling.K = false; state.castling.Q = false; }
+if (piece === 'k') { state.castling.k = false; state.castling.q = false; } 
+
+if (piece === 'R' && fromRow === 7 && fromCol === 0) state.castling.Q = false;
+if (piece === 'R' && fromRow === 7 && fromCol === 7) state.castling.K = false;
+if (piece === 'r' && fromRow === 0 && fromCol === 0) state.castling.q = false;
+if (piece === 'r' && fromRow === 0 && fromCol === 7) state.castling.k = false; 
+
+if (toRow === 7 && toCol === 0) state.castling.Q = false;
+if (toRow === 7 && toCol === 7) state.castling.K = false;
+if (toRow === 0 && toCol === 0) state.castling.q = false;
+if (toRow === 0 && toCol === 7) state.castling.k = false;
+} 
+
+function formatMoveNotation(move, piece, captured, promotion, givesCheck, givesCheckmate) {
+if (move.castle === 'king') return givesCheckmate ? 'O-O#' : givesCheck ? 'O-O+' : 'O-O';
+if (move.castle === 'queen') return givesCheckmate ? 'O-O-O#' : givesCheck ? 'O-O-O+' : 'O-O-O'; 
+
+const type = piece.toUpperCase();
+const isCapture = Boolean(captured || move.enPassant);
+let text = type === 'P' ? (isCapture ? FILES[move.from] : '') : type; 
+
+if (isCapture) text += 'x';
+text += getSquareName(move.to, move.to);
+if (promotion) text += =${promotion}; 
+
+if (givesCheckmate) text += '#';
+else if (givesCheck) text += '+'; 
+
+return text;
+} 
+
+function executeMove(move, promotionType = 'Q') {
+const [fromRow, fromCol] = move.from;
+const [toRow, toCol] = move.to;
+const piece = state.board[fromRow][fromCol];
+const captured = state.board[toRow][toCol]; 
+
+state.history.push(createSnapshot());
+updateCastlingRights(piece, move.from, move.to); 
+
+state.board = simulateMove(state.board, move, promotionType); 
+
+if (piece.toUpperCase() === 'P' && Math.abs(toRow - fromRow) === 2) {
+state.enPassant = [(toRow + fromRow) / 2, fromCol];
+} else {
+state.enPassant = null;
+} 
+
+state.lastMove = { from: move.from, to: move.to };
+state.turn = getOppositeColor(state.turn);
+state.selected = null;
+state.legalMoves = []; 
+
+const opponentMoves = getAllLegalMoves(state.turn);
+const opponentInCheck = isKingInCheck(state.board, state.turn);
+const isCheckmate = opponentMoves.length === 0 && opponentInCheck; 
+
+const isPromotion = piece.toUpperCase() === 'P' && (toRow === 0 || toRow === 7);
+const moveText = formatMoveNotation(
+move,
+piece,
+captured,
+isPromotion ? promotionType : null,
+opponentInCheck,
+isCheckmate
+); 
+
+state.moves.push(moveText);
+checkGameStatus();
+render();
+} 
+
+function checkGameStatus() {
+const legalMoves = getAllLegalMoves(state.turn);
+const checked = isKingInCheck(state.board, state.turn);
+state.gameOver = legalMoves.length === 0; 
+
+if (state.gameOver) {
+const winner = state.turn === 'w' ? 'Black' : 'White';
+statusTitle.textContent = checked
+? Checkmate — ${winner} wins
+: 'Draw — stalemate';
+}
+} 
+
+function handleSquareClick(row, col) {
+if (state.gameOver) return; 
+
+const chosenMove = state.legalMoves.find(m => m.to === row && m.to === col);
+if (chosenMove) {
+const movingPiece = state.board[chosenMove.from][chosenMove.from];
+if (movingPiece.toUpperCase() === 'P' && (row === 0 || row === 7)) {
+openPromotionModal(chosenMove, getPieceColor(movingPiece));
+return;
+}
+executeMove(chosenMove);
+return;
+} 
+
+const clickedPiece = state.board[row][col];
+if (clickedPiece && getPieceColor(clickedPiece) === state.turn) {
+state.selected = [row, col];
+state.legalMoves = getLegalMovesForSquare(row, col);
+} else {
+state.selected = null;
+state.legalMoves = [];
+} 
+
+render();
+} 
 
 function render() {
-  boardElement.innerHTML = '';
-  const checkedKing = inCheck(state.board, state.turn) ? findKing(state.board, state.turn) : null;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-    const button = document.createElement('button'); button.type = 'button'; button.className = `square ${(r + c) % 2 ? 'dark' : 'light'}`;
-    button.setAttribute('role', 'gridcell'); button.setAttribute('aria-label', `${squareName(r,c)}${state.board[r][c] ? `, ${colorOf(state.board[r][c]) === 'w' ? 'white' : 'black'} ${NAMES[state.board[r][c].toUpperCase()]}` : ', empty'}`);
-    if (state.selected && state.selected[0] === r && state.selected[1] === c) button.classList.add('selected');
-    if (state.lastMove && (sameSquare(state.lastMove.from, [r,c]) || sameSquare(state.lastMove.to, [r,c]))) button.classList.add('last-move');
-    if (checkedKing && sameSquare(checkedKing, [r,c])) button.classList.add('in-check');
-    const legal = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
-    if (legal) { button.classList.add('legal-move'); if (state.board[r][c] || legal.enPassant) button.classList.add('capture'); }
-    if (state.board[r][c]) { const span = document.createElement('span'); span.className = `piece ${colorOf(state.board[r][c]) === 'w' ? 'white' : 'black'}`; span.textContent = PIECES[state.board[r][c]]; button.append(span); }
-    button.addEventListener('click', () => onSquareClick(r, c)); boardElement.append(button);
-  }
-  const checked = inCheck(state.board, state.turn);
-  if (!state.gameOver) statusTitle.textContent = `${state.turn === 'w' ? 'White' : 'Black'} to move`;
-  statusMessage.textContent = state.gameOver ? (checked ? 'The king is in check with no legal moves.' : 'Neither king is in check, but there are no legal moves.') : checked ? 'Check! The king must escape.' : state.selected ? 'Choose a highlighted square.' : 'Select a piece to see its legal moves.';
-  turnLabel.textContent = state.gameOver ? 'Game over' : `${state.turn === 'w' ? 'White' : 'Black'} to move`;
-  turnDot.className = `turn-dot ${state.turn === 'w' ? 'white-dot' : 'black-dot'}`; undoButton.disabled = state.history.length === 0;
-  moveCount.textContent = `${state.moves.length} ${state.moves.length === 1 ? 'move' : 'moves'}`;
-  moveList.innerHTML = '';
-  for (let i = 0; i < state.moves.length; i += 2) { const row = document.createElement('li'); row.className = 'move-row'; row.innerHTML = `<span class="move-number">${i / 2 + 1}.</span><span>${state.moves[i] || ''}</span><span>${state.moves[i + 1] || ''}</span>`; moveList.append(row); }
+renderBoard();
+renderStatus();
+renderMoveHistory();
+} 
+
+function renderBoard() {
+boardElement.innerHTML = '';
+const checkedKingPos = isKingInCheck(state.board, state.turn)
+? findKingPosition(state.board, state.turn)
+: null; 
+
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+const squareBtn = document.createElement('button');
+squareBtn.type = 'button';
+squareBtn.className = square ${(r + c) % 2 ? 'dark' : 'light'};
+squareBtn.setAttribute('role', 'gridcell'); 
+
+const piece = state.board[r][c];
+const pieceDescription = piece
+? , ${getPieceColor(piece) === 'w' ? 'white' : 'black'} ${PIECE_NAMES[piece.toUpperCase()]}
+: ', empty';
+squareBtn.setAttribute('aria-label', ${getSquareName(r, c)}${pieceDescription});
+
+if (state.selected && isSameSquare(state.selected, [r, c])) {
+squareBtn.classList.add('selected');
 }
 
-function sameSquare(a, b) { return a && b && a[0] === b[0] && a[1] === b[1]; }
-
-function showPromotion(move, color) {
-  promotionOptions.innerHTML = '';
-  for (const type of ['Q','R','B','N']) { const button = document.createElement('button'); button.type = 'button'; button.className = 'promotion-button'; button.innerHTML = `<span class="piece ${color === 'w' ? 'white' : 'black'}">${PIECES[color === 'w' ? type : type.toLowerCase()]}</span><br>${NAMES[type]}`; button.addEventListener('click', () => { promotionModal.hidden = true; makeMove(move, type); }); promotionOptions.append(button); }
-  promotionModal.hidden = false;
+if (state.lastMove && (isSameSquare(state.lastMove.from, [r, c]) || isSameSquare(state.lastMove.to, [r, c]))) {
+squareBtn.classList.add('last-move');
 }
 
-newGameButton.addEventListener('click', resetGame);
-undoButton.addEventListener('click', () => { const saved = state.history.pop(); if (saved) restore(saved); });
-promotionModal.addEventListener('click', event => { if (event.target === promotionModal) promotionModal.hidden = true; });
-resetGame();
+if (checkedKingPos && isSameSquare(checkedKingPos, [r, c])) {
+squareBtn.classList.add('in-check');
+}
+
+const legalMove = state.legalMoves.find(m => m.to[0] === r && m.to[1] === c);
+if (legalMove) {
+squareBtn.classList.add('legal-move');
+if (piece || legalMove.enPassant) {
+squareBtn.classList.add('capture');
+}
+}
+
+if (piece) {
+const pieceSpan = document.createElement('span');
+pieceSpan.className = piece ${getPieceColor(piece) === 'w' ? 'white' : 'black'};
+pieceSpan.textContent = PIECE_SYMBOLS[piece];
+squareBtn.append(pieceSpan);
+}
+
+squareBtn.addEventListener('click', () => handleSquareClick(r, c));
+boardElement.append(squareBtn);
+}
+
+}
+} 
+
+function renderStatus() {
+const checked = isKingInCheck(state.board, state.turn);
+const currentSide = state.turn === 'w' ? 'White' : 'Black'; 
+
+if (!state.gameOver) {
+statusTitle.textContent = ${currentSide} to move;
+} 
+
+if (state.gameOver) {
+statusMessage.textContent = checked
+? 'The king is in check with no legal moves.'
+: 'Neither king is in check, but there are no legal moves.';
+} else if (checked) {
+statusMessage.textContent = 'Check! The king must escape.';
+} else if (state.selected) {
+statusMessage.textContent = 'Choose a highlighted square.';
+} else {
+statusMessage.textContent = 'Select a piece to see its legal moves.';
+} 
+
+turnLabel.textContent = state.gameOver ? 'Game over' : ${currentSide} to move;
+turnDot.className = turn-dot ${state.turn === 'w' ? 'white-dot' : 'black-dot'};
+undoButton.disabled = state.history.length === 0;
+} 
+
+function renderMoveHistory() {
+moveCount.textContent = ${state.moves.length} ${state.moves.length === 1 ? 'move' : 'moves'};
+moveList.innerHTML = ''; 
+
+for (let i = 0; i < state.moves.length; i += 2) {
+const row = document.createElement('li');
+row.className = 'move-row';
+row.innerHTML = ` 
+
+`;
+moveList.append(row);
+}
+} 
+
+function openPromotionModal(move, color) {
+promotionOptions.innerHTML = ''; 
+
+for (const type of ['Q', 'R', 'B', 'N']) {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'promotion-button'; 
+
+const symbol = PIECE_SYMBOLS[color === 'w' ? type : type.toLowerCase()];
+btn.innerHTML = `
