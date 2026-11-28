@@ -22,15 +22,15 @@ K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn'
 const FILES = 'abcdefgh'; 
 
 const KNIGHT_OFFSETS = [
-[-2, -1], [-2, 1], [-1, -2], [-1, 2],
-[1, -2],, [2, -1],
-]; 
+  [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+  [1, -2], [1, 2], [2, -1], [2, 1]
+];
 
-const ORTHOGONAL_DIRS = [, [-1, 0],, [0, -1]
-]; 
+const ORTHOGONAL_DIRS = [, [-1, 0], [0, 1], [0, -1]
+];
 
 const DIAGONAL_DIRS = [, [1, -1], [-1, 1], [-1, -1]
-]; 
+];
 
 const ALL_DIRS = [...ORTHOGONAL_DIRS, ...DIAGONAL_DIRS]; 
 
