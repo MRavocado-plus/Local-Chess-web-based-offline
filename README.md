@@ -14,16 +14,16 @@ Replace the link above with your real GitHub Pages link after you enable GitHub 
 
 ## Features
 
-- Two-player local chess
-- Legal chess moves
-- Check and checkmate
-- Stalemate detection
-- Castling
-- En passant
-- Pawn promotion
-- Undo button
-- Move history
-- Responsive design for smaller screens
+1- Two-player local chess
+2- Legal chess moves
+3- Check and checkmate
+4- Stalemate detection
+5- Castling
+6- En passant
+7- Pawn promotion
+8- Undo button
+9- Move history
+10- Responsive design for smaller screens
 
 ## How to play
 
@@ -33,9 +33,8 @@ Click a highlighted square to move
 White starts first
 
 
-Download the project files and keep them in the same folder:
+Download the project files and keep them in the same folder and open the index.html using any browser
 
-```text
 index.html
 dis.css
 game.js
