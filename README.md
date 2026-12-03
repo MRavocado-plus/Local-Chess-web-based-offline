@@ -10,8 +10,6 @@ You can play the game online here !!!
 
 [Play Checkmate](https://ow8e7e.itch.io/checkmatein)
 
-Replace the link above with your real GitHub Pages link after you enable GitHub Pages.
-
 ## Features
 
 1- Two-player local chess
