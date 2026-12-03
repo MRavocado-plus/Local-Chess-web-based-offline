@@ -73,6 +73,12 @@ White starts first
 
 Download the project files and keep them in the same folder and open the index.html using any browser
 
+
+
 index.html
+
+
 dis.css
+
+
 game.js
