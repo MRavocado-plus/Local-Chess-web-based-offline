@@ -71,6 +71,8 @@ Click a highlighted square to move
 White starts first
 
 
+## How to install locally
+
 Download the project files and keep them in the same folder and open the index.html using any browser
 
 
@@ -79,6 +81,18 @@ index.html
 
 
 dis.css
+
+## Technologies
+
+1- HTML
+
+2- CSS
+
+3- JavaScript
+
+## AI use declaration 
+
+AI was used to fix bugs and know how to ass themes and to launch the github page toturial 
 
 
 game.js
