@@ -82,6 +82,10 @@ index.html
 
 dis.css
 
+
+game.js
+
+
 ## Technologies
 
 1- HTML
@@ -95,4 +99,3 @@ dis.css
 AI was used to fix bugs and know how to ass themes and to launch the github page toturial 
 
 
-game.js
