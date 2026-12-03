@@ -13,14 +13,32 @@ You can play the game online here !!!
 ## Features
 
 1- Two-player local chess
+
+
 2- Legal chess moves
+
+
 3- Check and checkmate
+
+
 4- Stalemate detection
+
+
 5- Castling
+
+
 6- En passant
+
+
 7- Pawn promotion
+
+
 8- Undo button
+
+
 9- Move history
+
+
 10- Responsive design for smaller screens
 
 ## How to play
